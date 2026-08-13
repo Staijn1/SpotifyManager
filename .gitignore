@@ -41,6 +41,7 @@ Thumbs.db
 .nx/cache
 .angular
 .env
+.certs/
 
 # .NET build output and workspace-local SDK
 bin/

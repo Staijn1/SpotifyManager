@@ -6,7 +6,10 @@ services:
       context: .
       dockerfile: deploy/docker/web.Dockerfile
     ports:
-      - "4900:8080"
+      - "4900:8443"
+    volumes:
+      - ./.certs/spotify-manager.pem:/etc/nginx/certs/localhost.pem:ro
+      - ./.certs/spotify-manager.key:/etc/nginx/certs/localhost.key:ro
     depends_on:
       api:
         condition: service_healthy
@@ -49,9 +52,9 @@ services:
       ConnectionStrings__SpotifyManager: Host=postgres;Port=5432;Database=${POSTGRES_DB:-spotify_manager};Username=${POSTGRES_USER:-spotify_manager};Password=${POSTGRES_PASSWORD:-spotify_manager}
       Spotify__ClientId: ${SPOTIFY_CLIENT_ID:-}
       Spotify__ClientSecret: ${SPOTIFY_CLIENT_SECRET:-}
-      Spotify__RedirectUri: ${SPOTIFY_REDIRECT_URI:-http://localhost:4900/api/v1/auth/spotify/callback}
-    ports:
-      - "4901:8080"
+      Spotify__RedirectUri: ${SPOTIFY_REDIRECT_URI:-https://localhost:4900/api/v1/auth/spotify/callback}
+    expose:
+      - "8080"
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://localhost:8080/health/live"]
       interval: 10s
@@ -73,7 +76,7 @@ services:
       ConnectionStrings__SpotifyManager: Host=postgres;Port=5432;Database=${POSTGRES_DB:-spotify_manager};Username=${POSTGRES_USER:-spotify_manager};Password=${POSTGRES_PASSWORD:-spotify_manager}
       Spotify__ClientId: ${SPOTIFY_CLIENT_ID:-}
       Spotify__ClientSecret: ${SPOTIFY_CLIENT_SECRET:-}
-      Spotify__RedirectUri: ${SPOTIFY_REDIRECT_URI:-http://localhost:4900/api/v1/auth/spotify/callback}
+      Spotify__RedirectUri: ${SPOTIFY_REDIRECT_URI:-https://localhost:4900/api/v1/auth/spotify/callback}
     depends_on:
       postgres:
         condition: service_healthy

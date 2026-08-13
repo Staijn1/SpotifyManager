@@ -17,7 +17,13 @@ PrimeNG 22 packages are pinned for Angular 22 compatibility, but rendered PrimeN
 
 ## Run the stack
 
-Docker is the shortest path:
+Create and trust the local developer certificate once:
+
+```powershell
+.\scripts\setup-dev-https.ps1
+```
+
+Then start the stack:
 
 ```powershell
 docker compose up --build -d
@@ -25,9 +31,9 @@ docker compose up --build -d
 
 Open:
 
-- Web: http://localhost:4900
-- API status: http://localhost:4901/api/v1/system/status
-- API readiness: http://localhost:4901/health/ready
+- Web: https://localhost:4900
+- API status: https://localhost:4900/api/v1/system/status
+- API readiness: https://localhost:4900/health/ready
 - Mailpit: http://localhost:8025
 
 Stop the stack with `docker compose down`. The PostgreSQL volume is retained.
@@ -37,7 +43,7 @@ Stop the stack with `docker compose down`. The PostgreSQL volume is retained.
 Copy `.env.example` to `.env`, create an application in the Spotify Developer Dashboard, and provide its client ID and client secret. Register this local callback exactly:
 
 ```text
-http://localhost:4900/api/v1/auth/spotify/callback
+https://localhost:4900/api/v1/auth/spotify/callback
 ```
 
 When credentials are absent, the application remains runnable and clearly reports that Spotify setup is required. OAuth state is single-use, session tokens are stored as hashes, provider tokens are encrypted using database-persisted data-protection keys, and access tokens refresh through a provider-specific strategy.
