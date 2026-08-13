@@ -44,6 +44,29 @@ export interface RefreshForkResult {
   readonly checkedAt: string;
 }
 
+export type DigestIntervalKind = 'daily' | 'weekly' | 'monthly' | 'custom';
+
+export interface NotificationSubscription {
+  readonly id: string | null;
+  readonly forkId: string;
+  readonly enabled: boolean;
+  readonly intervalKind: DigestIntervalKind;
+  readonly customIntervalDays: number | null;
+  readonly timeZone: string;
+  readonly deliveryEmail: string;
+  readonly nextDueAt: string | null;
+  readonly lastEvaluatedAt: string | null;
+  readonly lastSentAt: string | null;
+}
+
+export interface SaveNotificationSubscription {
+  readonly enabled: boolean;
+  readonly intervalKind: DigestIntervalKind;
+  readonly customIntervalDays: number | null;
+  readonly timeZone: string;
+  readonly deliveryEmail: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ForkApi {
   private readonly http = inject(HttpClient);
@@ -62,6 +85,19 @@ export class ForkApi {
     return this.http.post<RefreshForkResult>(
       `/api/v1/forks/${encodeURIComponent(forkId)}/refresh`,
       {},
+    );
+  }
+
+  loadNotificationSubscription(forkId: string) {
+    return this.http.get<NotificationSubscription>(
+      `/api/v1/forks/${encodeURIComponent(forkId)}/notification-subscription`,
+    );
+  }
+
+  saveNotificationSubscription(forkId: string, subscription: SaveNotificationSubscription) {
+    return this.http.put<NotificationSubscription>(
+      `/api/v1/forks/${encodeURIComponent(forkId)}/notification-subscription`,
+      subscription,
     );
   }
 }

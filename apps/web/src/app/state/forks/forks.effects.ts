@@ -55,4 +55,42 @@ export class ForksEffects {
       map(({ result }) => ForkActions.loadChanges({ forkId: result.forkId })),
     ),
   );
+
+  readonly loadNotificationSubscription = createEffect(() =>
+    this.actions.pipe(
+      ofType(ForkActions.loadNotificationSubscription),
+      switchMap(({ forkId }) =>
+        this.forkApi.loadNotificationSubscription(forkId).pipe(
+          map((subscription) =>
+            ForkActions.notificationSubscriptionLoaded({ subscription }),
+          ),
+          catchError(() =>
+            of(
+              ForkActions.notificationSubscriptionFailed({
+                message: 'Could not load digest settings.',
+              }),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  readonly saveNotificationSubscription = createEffect(() =>
+    this.actions.pipe(
+      ofType(ForkActions.saveNotificationSubscription),
+      exhaustMap(({ forkId, subscription }) =>
+        this.forkApi.saveNotificationSubscription(forkId, subscription).pipe(
+          map((saved) => ForkActions.notificationSubscriptionSaved({ subscription: saved })),
+          catchError(() =>
+            of(
+              ForkActions.saveNotificationSubscriptionFailed({
+                message: 'Could not save digest settings. Check the email and interval.',
+              }),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }

@@ -1,5 +1,10 @@
 import { createReducer, on } from '@ngrx/store';
-import { ChangeProposal, ForkSummary, RefreshForkResult } from '../../core/fork-api';
+import {
+  ChangeProposal,
+  ForkSummary,
+  NotificationSubscription,
+  RefreshForkResult,
+} from '../../core/fork-api';
 import { ForkActions } from './forks.actions';
 
 export interface ForksState {
@@ -12,6 +17,10 @@ export interface ForksState {
   readonly refreshing: boolean;
   readonly refreshResult: RefreshForkResult | null;
   readonly changesError: string | null;
+  readonly notificationSubscription: NotificationSubscription | null;
+  readonly notificationLoading: boolean;
+  readonly notificationSaving: boolean;
+  readonly notificationError: string | null;
 }
 
 const initialState: ForksState = {
@@ -24,6 +33,10 @@ const initialState: ForksState = {
   refreshing: false,
   refreshResult: null,
   changesError: null,
+  notificationSubscription: null,
+  notificationLoading: false,
+  notificationSaving: false,
+  notificationError: null,
 };
 
 export const forksReducer = createReducer(
@@ -74,5 +87,37 @@ export const forksReducer = createReducer(
     ...state,
     refreshing: false,
     changesError: action.message,
+  })),
+  on(ForkActions.loadNotificationSubscription, (state) => ({
+    ...state,
+    notificationLoading: true,
+    notificationError: null,
+  })),
+  on(ForkActions.notificationSubscriptionLoaded, (state, action) => ({
+    ...state,
+    notificationSubscription: action.subscription,
+    notificationLoading: false,
+    notificationError: null,
+  })),
+  on(ForkActions.notificationSubscriptionFailed, (state, action) => ({
+    ...state,
+    notificationLoading: false,
+    notificationError: action.message,
+  })),
+  on(ForkActions.saveNotificationSubscription, (state) => ({
+    ...state,
+    notificationSaving: true,
+    notificationError: null,
+  })),
+  on(ForkActions.notificationSubscriptionSaved, (state, action) => ({
+    ...state,
+    notificationSubscription: action.subscription,
+    notificationSaving: false,
+    notificationError: null,
+  })),
+  on(ForkActions.saveNotificationSubscriptionFailed, (state, action) => ({
+    ...state,
+    notificationSaving: false,
+    notificationError: action.message,
   })),
 );
