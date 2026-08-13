@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using SpotifyManager.Application.Connections;
 using SpotifyManager.Application.Changes;
 using SpotifyManager.Application.Forks;
+using SpotifyManager.Application.Notifications;
 using SpotifyManager.Infrastructure.Connections;
 using SpotifyManager.Infrastructure.Persistence;
 using SpotifyManager.Provider.Abstractions;
@@ -36,6 +37,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IProviderTokenProvider, DatabaseProviderTokenProvider>();
         services.AddScoped<IForkStore, EfForkStore>();
         services.AddScoped<IChangeReviewStore, EfChangeReviewStore>();
+        services.AddScoped<INotificationSubscriptionStore, EfNotificationSubscriptionStore>();
         return services;
     }
 }
