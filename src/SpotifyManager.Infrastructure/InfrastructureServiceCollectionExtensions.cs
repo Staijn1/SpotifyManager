@@ -8,6 +8,7 @@ using SpotifyManager.Application.Changes;
 using SpotifyManager.Application.Forks;
 using SpotifyManager.Application.Notifications;
 using SpotifyManager.Infrastructure.Connections;
+using SpotifyManager.Infrastructure.Notifications;
 using SpotifyManager.Infrastructure.Persistence;
 using SpotifyManager.Provider.Abstractions;
 
@@ -38,6 +39,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IForkStore, EfForkStore>();
         services.AddScoped<IChangeReviewStore, EfChangeReviewStore>();
         services.AddScoped<INotificationSubscriptionStore, EfNotificationSubscriptionStore>();
+        services.AddScoped<IEmailDigestStore, EfEmailDigestStore>();
+        services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
+        services.AddScoped<IEmailSender, SmtpEmailSender>();
         return services;
     }
 }

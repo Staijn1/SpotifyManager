@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SpotifyManager.Application.Changes;
+using SpotifyManager.Application.Notifications;
 using SpotifyManager.Infrastructure.Persistence;
 
 namespace SpotifyManager.Worker;
@@ -52,12 +53,11 @@ public sealed class ScheduledWorkWorker(
         var candidate = await dbContext.ScheduledWork
             .AsNoTracking()
             .Where(work =>
-                work.WorkType == "SourcePlaylistPoll" &&
-                (work.Status == "Pending" && work.DueAt <= now) ||
-                work.WorkType == "SourcePlaylistPoll" &&
-                work.Status == "Running" && work.LeaseExpiresAt <= now)
+                (work.WorkType == "SourcePlaylistPoll" || work.WorkType == "EmailDigest") &&
+                ((work.Status == "Pending" && work.DueAt <= now) ||
+                 (work.Status == "Running" && work.LeaseExpiresAt <= now)))
             .OrderBy(work => work.DueAt)
-            .Select(work => new { work.Id, work.TargetId })
+            .Select(work => new { work.Id, work.TargetId, work.WorkType })
             .FirstOrDefaultAsync(cancellationToken);
         if (candidate is null)
         {
@@ -83,33 +83,26 @@ public sealed class ScheduledWorkWorker(
 
         try
         {
-            var handler = scope.ServiceProvider.GetRequiredService<RefreshForkChangesHandler>();
-            var result = await handler.HandleAsync(
-                new RefreshForkChangesCommand(candidate.TargetId),
-                cancellationToken);
-            if (result is null)
+            if (candidate.WorkType == "SourcePlaylistPoll")
             {
-                await CompleteAsync(dbContext, candidate.Id, now, cancellationToken);
-                return true;
-            }
-
-            await dbContext.ScheduledWork
-                .Where(work => work.Id == candidate.Id)
-                .ExecuteUpdateAsync(
-                    updates => updates
-                        .SetProperty(work => work.Status, "Pending")
-                        .SetProperty(work => work.DueAt, now.Add(SourcePollInterval))
-                        .SetProperty(work => work.AttemptCount, 0)
-                        .SetProperty(work => work.LeaseOwner, (string?)null)
-                        .SetProperty(work => work.LeaseExpiresAt, (DateTimeOffset?)null)
-                        .SetProperty(work => work.LastError, (string?)null)
-                        .SetProperty(work => work.UpdatedAt, now),
+                await ProcessSourcePollAsync(
+                    scope.ServiceProvider,
+                    dbContext,
+                    candidate.Id,
+                    candidate.TargetId,
+                    now,
                     cancellationToken);
-            logger.LogInformation(
-                "Checked fork {ForkId}; source changed: {SourceChanged}; proposals: {ProposalCount}",
-                result.ForkId,
-                result.SourceChanged,
-                result.ProposedChangeCount);
+            }
+            else
+            {
+                await ProcessEmailDigestAsync(
+                    scope.ServiceProvider,
+                    dbContext,
+                    candidate.Id,
+                    candidate.TargetId,
+                    now,
+                    cancellationToken);
+            }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -136,6 +129,80 @@ public sealed class ScheduledWorkWorker(
 
         return true;
     }
+
+    private async Task ProcessSourcePollAsync(
+        IServiceProvider services,
+        SpotifyManagerDbContext dbContext,
+        Guid workId,
+        Guid forkId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var handler = services.GetRequiredService<RefreshForkChangesHandler>();
+        var result = await handler.HandleAsync(
+            new RefreshForkChangesCommand(forkId),
+            cancellationToken);
+        if (result is null)
+        {
+            await CompleteAsync(dbContext, workId, now, cancellationToken);
+            return;
+        }
+
+        await RescheduleAsync(
+            dbContext,
+            workId,
+            now.Add(SourcePollInterval),
+            now,
+            cancellationToken);
+        logger.LogInformation(
+            "Checked fork {ForkId}; source changed: {SourceChanged}; proposals: {ProposalCount}",
+            result.ForkId,
+            result.SourceChanged,
+            result.ProposedChangeCount);
+    }
+
+    private async Task ProcessEmailDigestAsync(
+        IServiceProvider services,
+        SpotifyManagerDbContext dbContext,
+        Guid workId,
+        Guid subscriptionId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var handler = services.GetRequiredService<ProcessEmailDigestHandler>();
+        var result = await handler.HandleAsync(subscriptionId, cancellationToken);
+        if (result is null)
+        {
+            await CompleteAsync(dbContext, workId, now, cancellationToken);
+            return;
+        }
+
+        await RescheduleAsync(dbContext, workId, result.NextDueAt, now, cancellationToken);
+        logger.LogInformation(
+            "Evaluated digest subscription {SubscriptionId}; sent: {Sent}; changes: {ChangeCount}",
+            result.SubscriptionId,
+            result.Sent,
+            result.ChangeCount);
+    }
+
+    private static Task RescheduleAsync(
+        SpotifyManagerDbContext dbContext,
+        Guid workId,
+        DateTimeOffset dueAt,
+        DateTimeOffset now,
+        CancellationToken cancellationToken) =>
+        dbContext.ScheduledWork
+            .Where(work => work.Id == workId)
+            .ExecuteUpdateAsync(
+                updates => updates
+                    .SetProperty(work => work.Status, "Pending")
+                    .SetProperty(work => work.DueAt, dueAt)
+                    .SetProperty(work => work.AttemptCount, 0)
+                    .SetProperty(work => work.LeaseOwner, (string?)null)
+                    .SetProperty(work => work.LeaseExpiresAt, (DateTimeOffset?)null)
+                    .SetProperty(work => work.LastError, (string?)null)
+                    .SetProperty(work => work.UpdatedAt, now),
+                cancellationToken);
 
     private static Task CompleteAsync(
         SpotifyManagerDbContext dbContext,
