@@ -48,6 +48,8 @@ https://localhost:4900/api/v1/auth/spotify/callback
 
 When credentials are absent, the application remains runnable and clearly reports that Spotify setup is required. OAuth state is single-use, session tokens are stored as hashes, provider tokens are encrypted using database-persisted data-protection keys, and access tokens refresh through a provider-specific strategy.
 
+Digest emails are delivered to Mailpit during local development. Enable a digest from a fork's change-review page, then inspect captured messages at `http://localhost:8025`.
+
 ## Validate locally
 
 The repository pins .NET in `global.json`. From a machine with .NET 10 and Node 24.18.1 or newer:
@@ -65,6 +67,6 @@ npm test -- --watch=false
 
 ## Current boundary
 
-The domain model, playlist-difference engine, persistence schema, process topology, responsive shell, Spotify OAuth/session flow, connection settings, and authenticated playlist library are implemented. Playlist inspection/fork creation, applying proposals, and email digests are the next vertical slices.
+The authenticated playlist library, playlist inspection and fork creation, source snapshot polling, non-destructive change proposals, manual review, and due-only email digests are implemented. Applying selected proposals to a remix and production email-address verification are the next vertical slices.
 
 The captured deployed UI reference is documented in `docs/legacy-ui-baseline/README.md`.
